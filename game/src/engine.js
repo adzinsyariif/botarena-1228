@@ -1,4 +1,5 @@
 // BotArena duel engine: sealed-bid delivery orders, fully deterministic.
+// Balance-tuned: ceilings follow order size so margins stay contestable.
 // Rules: 30 orders (size 1-5, ceiling 8-28 pts), each bot starts with 24
 // capacity, cost is 3 pts per unit, a valid bid is an integer above cost,
 // at or below the ceiling, with enough capacity left. Lowest valid bid wins,
