@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable sealed-bid duel arena</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(1100px 520px at 50% -10%, #1e2a5a 0%, #0b1026 55%, #070a1a 100%);
+    color: #e8ecff; min-height: 100vh; padding: 14px 22px 18px;
+  }
+  header { display: flex; align-items: baseline; gap: 16px; }
+  h1 { font-size: 44px; letter-spacing: 2px; font-weight: 900; }
+  h1 .arena { color: #22d3ee; }
+  .tag { color: #9fb0e8; font-size: 15px; }
+  .seedbar {
+    margin: 8px 0 10px; display: flex; gap: 34px; align-items: baseline;
+    background: rgba(10,16,44,.75); border: 1px solid #2b3a7d; border-radius: 14px;
+    padding: 6px 20px;
+  }
+  .seedbar .label { color: #8fa3e8; font-size: 13px; letter-spacing: 3px; font-weight: 700; }
+  .seedbar .big { font-size: 50px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.05; }
+  .seedbar .hash { color: #facc15; font-family: Consolas, "Courier New", monospace; }
+  nav { display: flex; gap: 8px; margin-bottom: 12px; }
+  nav button {
+    background: #141d47; color: #c6d2ff; border: 1px solid #2b3a7d; border-radius: 999px;
+    padding: 8px 20px; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  nav button.active { background: #22d3ee; color: #06202b; border-color: #22d3ee; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .controls label { color: #9fb0e8; font-weight: 700; font-size: 14px; letter-spacing: 1px; }
+  select, input[type="number"], textarea {
+    background: #0d1538; color: #fff; border: 1px solid #3b4da0; border-radius: 10px;
+    padding: 8px 12px; font-size: 17px; font-weight: 700;
+  }
+  input[type="number"] { width: 130px; }
+  .btn {
+    background: #1d2a66; color: #fff; border: 1px solid #4156b8; border-radius: 10px;
+    padding: 9px 18px; font-size: 16px; font-weight: 800; cursor: pointer;
+  }
+  .btn.primary { background: #f472b6; border-color: #f472b6; color: #2b0716; }
+  .btn:hover { filter: brightness(1.2); }
+  .stage { display: grid; grid-template-columns: 1fr 330px 1fr; gap: 16px; align-items: stretch; }
+  .card {
+    background: linear-gradient(180deg, rgba(24,34,84,.92), rgba(12,18,48,.94));
+    border: 2px solid #2b3a7d; border-radius: 18px; padding: 16px 20px; position: relative;
+  }
+  .card.winner { border-color: #facc15; box-shadow: 0 0 26px rgba(250,204,21,.35); }
+  .card .seat { color: #8fa3e8; font-size: 13px; letter-spacing: 3px; font-weight: 800; }
+  .card .name { font-size: 42px; font-weight: 900; line-height: 1.05; }
+  .card .tagline { color: #aebcf2; font-size: 14px; min-height: 34px; }
+  .bid { font-size: 64px; font-weight: 900; line-height: 1; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+  .bid small { font-size: 18px; color: #9fb0e8; font-weight: 700; }
+  .reveal { animation: pop .45s ease; }
+  @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); } 100% { transform: scale(1); opacity: 1; } }
+  .capbar { height: 18px; background: #0a1030; border: 1px solid #2b3a7d; border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+  .capfill { height: 100%; border-radius: 999px; transition: width .4s ease; }
+  .stats { display: flex; justify-content: space-between; font-size: 17px; font-weight: 700; color: #c6d2ff; }
+  .stats b { color: #fff; font-size: 24px; }
+  .ticket {
+    background: linear-gradient(180deg, #fff7d6, #ffe9a8); color: #33270a; border-radius: 18px;
+    padding: 16px 20px; text-align: center; border: 2px dashed #b98a1d;
+  }
+  .ticket .tlabel { letter-spacing: 3px; font-weight: 900; font-size: 13px; color: #8a6410; }
+  .ticket .orderno { font-size: 30px; font-weight: 900; }
+  .ticket .size { font-size: 58px; font-weight: 900; line-height: 1.05; }
+  .ticket .ceil { font-size: 22px; font-weight: 800; }
+  .ticket .why { font-size: 15px; font-weight: 600; margin-top: 8px; min-height: 66px; }
+  .race { margin-top: 14px; }
+  .race .rlabel { display: flex; justify-content: space-between; font-weight: 800; font-size: 17px; margin-bottom: 5px; }
+  .racebar { display: flex; height: 26px; border-radius: 999px; overflow: hidden; border: 1px solid #2b3a7d; background: #0a1030; }
+  .racebar div { transition: width .4s ease; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .chip {
+    width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+    font-weight: 900; font-size: 15px; background: #141d47; color: #7286c9; border: 1px solid #2b3a7d;
+  }
+  .chip.done-a { background: #0e3a47; color: #67e8f9; border-color: #22d3ee; }
+  .chip.done-b { background: #47122e; color: #f9a8d4; border-color: #f472b6; }
+  .chip.now { outline: 3px solid #facc15; color: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 19px; }
+  th { text-align: left; color: #8fa3e8; letter-spacing: 2px; font-size: 13px; padding: 10px 14px; border-bottom: 2px solid #2b3a7d; }
+  td { padding: 11px 14px; border-bottom: 1px solid #1c2860; font-weight: 700; font-variant-numeric: tabular-nums; }
+  tr.first td { background: rgba(250,204,21,.12); }
+  .panel { background: rgba(12,18,48,.9); border: 1px solid #2b3a7d; border-radius: 18px; padding: 18px 22px; }
+  .panel h2 { font-size: 30px; margin-bottom: 8px; }
+  .panel p { color: #b9c6f5; font-size: 16px; line-height: 1.45; }
+  pre {
+    background: #070c26; border: 1px solid #2b3a7d; border-radius: 12px; padding: 14px 16px;
+    font-family: Consolas, "Courier New", monospace; font-size: 15px; line-height: 1.5; overflow: auto;
+  }
+  textarea { width: 100%; height: 110px; font-family: Consolas, monospace; font-size: 13px; font-weight: 400; }
+  .diff-pos { color: #a3e635; } .diff-neg { color: #fb7185; }
+  .changed { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .changed span { background: #141d47; border: 1px solid #3b4da0; border-radius: 999px; padding: 5px 13px; font-weight: 700; font-size: 14px; }
+  .hidden { display: none; }
+  footer { margin-top: 12px; color: #7286c9; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>BOT<span class="arena">ARENA</span></h1>
+  <div class="tag">Sealed-bid delivery duels · 30 orders · 24 capacity · cost 3/unit · seats swapped, totals decide</div>
+</header>
+<div class="seedbar">
+  <span><span class="label">SEED</span><br><span class="big" id="seedBig">42</span></span>
+  <span><span class="label">DUEL-LOG HASH</span><br><span class="big hash" id="hashBig">#--------</span></span>
+  <span><span class="label">MATCH</span><br><span class="big" id="matchBig" style="font-size:34px;padding-top:10px;display:inline-block">—</span></span>
+</div>
+<nav id="tabs">
+  <button data-tab="arena" class="active">⚔ Arena</button>
+  <button data-tab="replay">↺ Replay</button>
+  <button data-tab="leaderboard">🏆 Leaderboard</button>
+  <button data-tab="compare">⇄ Version compare</button>
+  <button data-tab="developer">&lt;/&gt; Developer</button>
+</nav>
+<main id="screen"></main>
+<footer>Deterministic: same seed + same bots = identical duel log, every time. No network, no accounts — just bots bidding.</footer>
+<script type="module" src="./src/ui.js"></script>
+</body>
+</html>
